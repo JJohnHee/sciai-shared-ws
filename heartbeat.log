@@ -283,3 +283,4 @@
 [heartbeat] 2026-11-25T02:59:19+08:00 OK cpu=6.6% mem=46.9% load=0.44
 [2026-12-12 23:36:28] beat#5 cpu=1.0% mem=25.4%
 [manual-test 2026-12-13 05:00:12] deploy verify
+[2026-12-13 05:55:52] beat#2 pulse=200 hub=200
