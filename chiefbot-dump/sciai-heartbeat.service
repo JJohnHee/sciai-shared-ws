@@ -1,0 +1,14 @@
+[Unit]
+Description=sciai heartbeat (hub 8788 + git keepalive)
+After=network-online.target sshd-2222.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=user
+ExecStart=/home/user/heartbeat.sh
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

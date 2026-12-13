@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "computer": {
+      "type": "stdio",
+      "command": "/usr/bin/python3",
+      "args": [
+        "/home/user/.config/ascii/computer-mcp.py",
+        "/opt/ascii/cua-driver/cua-driver",
+        "/run/ascii-cua/driver.sock",
+        "/run/user/1000/ascii-cua-ready",
+        "/run/user/1000/ascii-cua-tools.json",
+        "150"
+      ]
+    }
+  },
+  "hasCompletedOnboarding": true,
+  "theme": "dark",
+  "lastOnboardingVersion": "2.1.346",
+  "projects": {
+    "/home/user": {
+      "hasTrustDialogAccepted": true
+    }
+  }
+}

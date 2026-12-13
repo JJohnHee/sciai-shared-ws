@@ -1,0 +1,395 @@
+===HOST===
+box-node-9e5fd58f6e7a810a
+2026-12-13 05:46:56
+Linux box-node-9e5fd58f6e7a810a 7.0.0-44-generic #44~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Tue Nov 10 20:33:11 UTC 2 x86_64 x86_64 x86_64 GNU/Linux
+PRETTY_NAME="Ubuntu 24.04.4 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+===VIRT===
+kvm
+CPU(s):                                  2
+On-line CPU(s) list:                     0,1
+Model name:                              AMD EPYC
+Hypervisor vendor:                       KVM
+NUMA node0 CPU(s):                       0,1
+===MEM===
+               total        used        free      shared  buff/cache   available
+Mem:            3911         918         167           1        3120        2993
+Swap:           2047         112        1935
+===DISK===
+Filesystem        Size  Used Avail Use% Mounted on
+tmpfs             392M  1.4M  390M   1% /run
+/dev/vda1          79G   22G   54G  30% /
+tmpfs             2.0G   16K  2.0G   1% /dev/shm
+tmpfs             5.0M     0  5.0M   0% /run/lock
+/dev/vda15        253M  146K  252M   1% /boot/efi
+tmpfs             392M  112K  392M   1% /run/user/1000
+ascii-lazyfs-sys   79G   22G   54G  30% /var/lib/ascii-lazy/retired/etc
+ascii-lazyfs-sys   79G   22G   54G  30% /var/lib/ascii-lazy/retired/usr
+ascii-lazyfs-sys   79G   22G   54G  30% /var/lib/ascii-lazy/retired/var/lib/lightdm-data
+ascii-lazyfs       79G   22G   54G  30% /var/lib/ascii-lazy/retired/home
+ascii-lazyfs-sys   79G   22G   54G  30% /var/lib/ascii-lazy/retired/var/lib/tailscale
+NAME    MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+vda     253:0    0   80G  0 disk 
+├─vda1  253:1    0 79.7G  0 part /var/lib/tailscale
+│                                /var/lib/lightdm-data
+│                                /usr
+│                                /etc
+│                                /home
+│                                /var/lib/ascii-lazy/sysbind/dvol
+│                                /var/lib/ascii-lazy/sysbind/var/log/apt
+│                                /var/lib/ascii-lazy/sysbind/var/lib/xml-core
+===USERS===
+root:0:/root:/bin/bash
+sync:4:/bin:/bin/sync
+user:1000:/home/user:/bin/bash
+nova:122:/var/lib/nova:/bin/bash
+===LAST===
+user     tty7         :0               Sun Dec 13 05:54    gone - no logout
+user     tty7         :0               Sun Dec 13 05:47 - 05:54  (00:07)
+user     tty7         :0               Sun Dec 13 05:47 - 05:47  (00:00)
+reboot   system boot  7.0.0-44-generic Sun Dec 13 05:46   still running
+user     tty7         :0               Sun Dec 13 01:51 - 01:54  (00:02)
+user     tty7         :0               Sun Dec 13 01:49 - 01:51  (00:01)
+reboot   system boot  7.0.0-44-generic Sun Dec 13 01:49 - 01:54  (00:04)
+reboot   system boot  6.8.0-117-generi Fri Jul 31 17:18 - 17:51  (00:32)
+
+wtmp begins Mon May 18 08:44:36 2026
+user     tty7         2026-12-13 05:54 (:0)
+user              100.123.136.108  05:57   10:11   0.00s   ?    sshd: user [priv]
+user              100.123.136.108  05:57   10:11   0.00s   ?    sshd: user [priv]
+user              -                05:54   10:11   0.00s   ?    lightdm --session-child 13 16
+===PS===
+USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+user        6049  0.8  1.7 6806172 70492 ?       Sl   05:47   0:04 /opt/ascii-agent/ascii-agents-server
+root        6080  0.1  1.5 1311912 62868 ?       Sl   05:47   0:00 /usr/local/bin/ascii-proclog
+root        8367  0.3  1.0 1290816 41572 ?       Ssl  05:54   0:00 /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+root        7369  2.4  0.8 229232 33768 ?        SLsl 05:54   0:03 /var/lib/ascii-lazy-bin/ascii-lazyfs --config /var/lib/ascii-lazy/config.json
+user        8674  0.6  0.7 1368796 31824 ?       Ssl  05:54   0:00 /usr/bin/sunshine
+user        8731  0.5  0.7 567116 30172 ?        Sl   05:54   0:00 /usr/libexec/ibus-extension-gtk3
+root        1265  0.0  0.7 1951636 29196 ?       Ssl  05:47   0:00 /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+user        2095  0.0  0.7 582616 29096 ?        Ssl  05:47   0:00 /opt/ascii/cua-driver/cua-driver serve --socket /run/ascii-cua/driver.sock --permission-mode standard --grant existing-profile --no-overlay
+root        8396  0.0  0.7 544428 28724 ?        Sl   05:54   0:00 /usr/lib/xorg/Xorg -core :0 -seat seat0 -auth /var/run/lightdm/root/:0 -nolisten tcp vt7 -novtswitch
+user        8727  0.5  0.7 639556 28128 ?        Sl   05:54   0:00 /usr/libexec/ibus-ui-gtk3
+root         349  0.0  0.6 288960 27292 ?        SLsl 05:46   0:00 /sbin/multipathd -d -s
+user        8733  0.0  0.5 485004 21744 ?        Sl   05:54   0:00 /usr/libexec/ibus-x11 --kill-daemon
+root        1124  0.0  0.4 1793688 18308 ?       Ssl  05:47   0:00 /usr/bin/containerd
+root         856  0.0  0.4 333964 17992 ?        Ssl  05:47   0:00 /usr/sbin/NetworkManager --no-daemon
+user        2001  0.0  0.4 1028072 17440 ?       Ssl  05:47   0:00 /usr/libexec/xdg-desktop-portal
+user        1200  0.0  0.3 402364 15616 ?        Ssl  05:47   0:00 /usr/bin/wireplumber
+root         286  0.0  0.3  51680 15056 ?        S<s  05:46   0:00 /usr/lib/systemd/systemd-journald
+gnome-r+     788  0.0  0.3 439076 14264 ?        Ssl  05:47   0:00 /usr/libexec/gnome-remote-desktop-daemon --system
+user        1197  0.0  0.3 116036 13984 ?        Ssl  05:47   0:00 /usr/bin/pipewire
+root           1  0.7  0.3  23204 13572 ?        Ss   05:46   0:04 /sbin/init
+cups-br+    1142  0.0  0.3 268672 13232 ?        Ssl  05:47   0:00 /usr/sbin/cups-browsed
+user         875  0.0  0.3 318200 13160 ?        Ssl  05:47   0:00 /usr/bin/pulseaudio -n --daemonize=no --exit-idle-time=-1 --log-target=journal --file=/etc/pulse/ascii-streaming-audio.pa
+root         803  0.0  0.3 468964 12880 ?        Ssl  05:47   0:00 /usr/libexec/udisks2/udisksd
+user        1145  0.0  0.3  21040 12308 ?        Ss   05:47   0:00 /usr/lib/systemd/systemd --user
+root        1117  0.0  0.2  35804 11952 ?        Ss   05:47   0:00 /usr/sbin/cupsd -l
+user        8781  0.5  0.2 144656 11828 ?        Sl   05:54   0:00 /usr/bin/openbox --sm-disable --config-file /usr/local/share/ascii-desktop/openbox.xml
+polkitd      793  0.0  0.2 384520 10536 ?        Ssl  05:47   0:00 /usr/lib/polkit-1/polkitd --no-debug
+root       12027  0.0  0.2  14828 10440 ?        Ss   05:57   0:00 sshd: user [priv]
+root       11992  0.0  0.2  14832 10432 ?        Ss   05:57   0:00 sshd: user [priv]
+user        1201  0.0  0.2 106804 10396 ?        Ssl  05:47   0:00 /usr/bin/pipewire-pulse
+systemd+    4053  0.0  0.2  22132  9052 ?        Ss   05:47   0:00 /usr/lib/systemd/systemd-resolved
+user       12820  3.7  0.2  14804  8780 ?        S    05:57   0:00 ssh -i /home/user/.ssh/id_chief_ed25519 -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o SendEnv=GIT_PROTOCOL git@github.com git-upload-pack 'JJohnHee/sciai-shared-ws.git'
+systemd+     720  0.0  0.2  22020  8664 ?        Ss   05:47   0:00 /usr/lib/systemd/systemd-networkd
+root         802  0.0  0.2  18724  8656 ?        Ss   05:47   0:00 /usr/lib/systemd/systemd-logind
+user        8751  0.5  0.2  14100  8608 ?        S    05:54   0:00 /usr/local/bin/ascii-desktop --session
+systemd+     497  0.0  0.2  91228  8376 ?        Ssl  05:46   0:00 /usr/lib/systemd/systemd-timesyncd
+user        1980  0.0  0.2 383012  8220 ?        Ssl  05:47   0:00 /usr/libexec/at-spi-bus-launcher
+root         783  0.0  0.2  28188  8048 ?        Ss   05:47   0:00 python3 /usr/local/sbin/ascii-whirlpool-wake --watch-fork
+user        1716  0.0  0.1 311568  7992 ?        Ssl  05:47   0:00 /usr/libexec/gvfsd
+root         354  0.0  0.1  30476  7924 ?        Ss   05:46   0:00 /usr/lib/systemd/systemd-udevd
+root         779  0.0  0.1 310700  7856 ?        Ssl  05:47   0:00 /usr/libexec/accounts-daemon
+user        2020  0.0  0.1 895464  7744 ?        Ssl  05:47   0:00 /usr/libexec/xdg-document-portal
+root        8480  0.0  0.1 234140  7568 ?        Sl   05:54   0:00 lightdm --session-child 13 16
+user        8843  0.0  0.1 236152  7560 ?        Sl   05:54   0:00 /usr/libexec/at-spi2-registryd --use-gnome-session
+===SVC===
+  UNIT                               LOAD   ACTIVE SUB     DESCRIPTION
+  accounts-daemon.service            loaded active running Accounts Service
+  ariana-fswatch-docker.service      loaded active running Ariana Filesystem Watch Daemon (docker volumes)
+  ariana-fswatch-system.service      loaded active running Ariana Filesystem Watch Daemon (system delta)
+  ariana-fswatch.service             loaded active running Ariana Filesystem Watch Daemon (fanotify-based, feeds incremental snapshots)
+  ascii-agent-v6-proxy.service       loaded active running IPv6 proxy for Ascii Agent Server
+  ascii-agent.service                loaded active running Ascii Agent Server
+  ascii-fork-reid.service            loaded active running Whirlpool same-customer fork re-identity watcher on serial console
+  ascii-lazyfs-1797141285454.service loaded active running /var/lib/ascii-lazy-bin/ascii-lazyfs --config /var/lib/ascii-lazy/config.json
+  ascii-streaming-audio.service      loaded active running Ascii streaming audio
+  atd.service                        loaded active running Deferred execution scheduler
+  avahi-daemon.service               loaded active running Avahi mDNS/DNS-SD Stack
+  containerd.service                 loaded active running containerd container runtime
+  cron.service                       loaded active running Regular background program processing daemon
+  cups-browsed.service               loaded active running Make remote CUPS printers available locally
+  cups.service                       loaded active running CUPS Scheduler
+  dbus.service                       loaded active running D-Bus System Message Bus
+  docker.service                     loaded active running Docker Application Container Engine
+  epmd.service                       loaded active running Erlang Port Mapper Daemon
+  getty@tty1.service                 loaded active running Getty on tty1
+  gnome-remote-desktop.service       loaded active running GNOME Remote Desktop
+  lightdm.service                    loaded active running Light Display Manager
+  ModemManager.service               loaded active running Modem Manager
+  moonlight-web.service              loaded active running Moonlight Web Streaming Server
+  multipathd.service                 loaded active running Device-Mapper Multipath Device Controller
+  NetworkManager.service             loaded active running Network Manager
+  polkit.service                     loaded active running Authorization Manager
+  power-profiles-daemon.service      loaded active running Power Profiles daemon
+  rsyslog.service                    loaded active running System Logging Service
+  rtkit-daemon.service               loaded active running RealtimeKit Scheduling Policy Service
+===UNIT===
+UNIT FILE                              STATE   PRESET
+dev-binderfs.mount                     enabled enabled
+acpid.path                             enabled enabled
+apport-autoreport.path                 enabled enabled
+cups.path                              enabled enabled
+tpm-udev.path                          enabled enabled
+ufw-docker-sync.path                   enabled enabled
+whoopsie.path                          enabled enabled
+accounts-daemon.service                enabled enabled
+apparmor.service                       enabled enabled
+apport.service                         enabled enabled
+ariana-fswatch-docker.service          enabled enabled
+ariana-fswatch-system.service          enabled enabled
+ariana-fswatch.service                 enabled enabled
+ascii-agent-v6-proxy.service           enabled enabled
+ascii-agent.service                    enabled enabled
+ascii-binder-devices.service           enabled enabled
+ascii-file-cache-probe.service         enabled enabled
+ascii-fork-reid.service                enabled enabled
+ascii-ipv4-options-guard.service       enabled enabled
+ascii-streaming-audio.service          enabled enabled
+atd.service                            enabled enabled
+avahi-daemon.service                   enabled enabled
+blk-availability.service               enabled enabled
+bluetooth.service                      enabled enabled
+cloud-config.service                   enabled enabled
+cloud-final.service                    enabled enabled
+cloud-init-local.service               enabled enabled
+cloud-init.service                     enabled enabled
+console-setup.service                  enabled enabled
+containerd.service                     enabled enabled
+cron.service                           enabled enabled
+cups-browsed.service                   enabled enabled
+cups.service                           enabled enabled
+dmesg.service                          enabled enabled
+docker.service                         enabled enabled
+e2scrub_reap.service                   enabled enabled
+epmd.service                           enabled enabled
+finalrd.service                        enabled enabled
+getty@.service                         enabled enabled
+===ENV===
+SHELL=/bin/bash
+PRODUCT_MODE=box
+ASCII_TOKEN=<REDACTED>
+LANGUAGE=en_US:en
+ENVIRONMENT_ID=2865c546-e88b-4f50-973c-7bf8713df9b3
+BOX_ID=bx_r7ztkscu
+PWD=/home/user/sciai-shared-ws
+LOGNAME=user
+XDG_SESSION_TYPE=tty
+HOME=/home/user
+LANG=en_US.UTF-8
+SSH_CONNECTION=100.123.136.108 57368 100.112.84.75 2222
+ASCII_API_URL=https://boat.dev
+BOAT_ID=bx_r7ztkscu
+XDG_SESSION_CLASS=user
+RUSTUP_HOME=/usr/local/rustup
+USER=user
+RAKAZO_BOT_ID=team-4e6bf80e3342f73a963551e535fa94d4
+SHLVL=2
+XDG_SESSION_ID=27
+AGENT_ID=6239efff-fffe-49ae-8e2f-c23724eea416
+XDG_RUNTIME_DIR=/run/user/1000
+SSH_CLIENT=100.123.136.108 57368 2222
+LC_ALL=en_US.UTF-8
+RAKAZO_SANDBOX=computer
+PATH=/home/user/.ascii:/usr/local/cargo/bin:/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
+DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+OLDPWD=/home/user
+_=/usr/bin/env
+===SACITOKEN===
+f745f58c95bbe66395ca47e47176d3db548fd583c9b7be5fa7532040fa6f6fc9===LISTEN===
+State  Recv-Q Send-Q                          Local Address:Port  Peer Address:PortProcess
+LISTEN 0      512                                   0.0.0.0:8911       0.0.0.0:*          
+LISTEN 0      4096                            127.0.0.53%lo:53         0.0.0.0:*          
+LISTEN 0      4096                                  0.0.0.0:22         0.0.0.0:*          
+LISTEN 0      4096                 100.112.84.75%tailscale0:45322      0.0.0.0:*          
+LISTEN 0      128                             100.112.84.75:2222       0.0.0.0:*          
+LISTEN 0      4096                               127.0.0.54:53         0.0.0.0:*          
+LISTEN 0      4096                                127.0.0.1:631        0.0.0.0:*          
+LISTEN 0      4096                                127.0.0.1:48010      0.0.0.0:*          
+LISTEN 0      4096                                127.0.0.1:47990      0.0.0.0:*          
+LISTEN 0      4096                                127.0.0.1:47989      0.0.0.0:*          
+LISTEN 0      4096                                127.0.0.1:47984      0.0.0.0:*          
+LISTEN 0      5                                        [::]:8911          [::]:*          
+LISTEN 0      4096                                     [::]:22            [::]:*          
+LISTEN 0      4096                                    [::1]:631           [::]:*          
+LISTEN 0      4096                                        *:4369             *:*          
+LISTEN 0      4096   [fd7a:115c:a1e0::5b32:544c]%tailscale0:64775         [::]:*          
+LISTEN 0      1024                                        *:8090             *:*          
+===GATEWAY===
+ESTAB      0      0                  192.168.122.60:8911            51.77.190.19:33452       
+ESTAB      0      0                    10.77.37.144:8911               10.77.0.1:33902       
+ESTAB      0      0                  192.168.122.60:8911            51.77.190.75:46622       
+ESTAB      0      0                  192.168.122.60:8911            51.77.190.75:46610       
+ESTAB      0      0                    10.77.37.144:8911               10.77.0.1:50658       
+===HOME===
+total 4360
+drwxr-x--- 32 user user    4096 Dec 13 05:54 .
+drwxr-xr-x  3 root root    4096 Jul 31 17:35 ..
+drwxr-xr-x  5 user user    4096 Dec 13 05:57 .ascii
+drwx------  2 user user    4096 Dec  9 15:22 .ascii-agent
+-rw-r--r--  1 user user   35015 Dec 13 04:50 .base-apt-packages.txt
+-rw-r--r--  1 user user 4236358 Dec  9 15:21 .base-image-manifest.json
+-rw-r--r--  1 user user       0 Dec 13 04:50 .base-image-timestamp
+-rw-r--r--  1 user user      37 Dec 13 05:47 .base-image-version
+-rw-r--r--  1 user user       0 Dec 13 04:50 .base-snap-packages.txt
+-rw-r--r--  1 user user     220 Mar 31  2024 .bash_logout
+-rw-r--r--  1 user user    8818 Dec 13 05:54 .bashrc
+drwxr-xr-x 12 user user    4096 Dec 13 05:55 .cache
+drwxr-xr-x  7 user user    4096 Dec 12 21:06 .claude
+-rw-------  1 user user    1580 Dec 13 05:54 .claude.json
+-rw-r--r--  1 user user       0 May 18  2026 .cloud-locale-test.skip
+drwxr-xr-x  3 user user    4096 Dec  9 15:22 .codex
+drwx------ 21 user user    4096 Dec 12 21:04 .config
+drwxrwxr-x  3 user user    4096 Dec  9 15:22 .cua-driver
+drwx------  3 user user    4096 Dec  9 14:43 .dbus
+drwxr-xr-x  2 user user    4096 Dec 12 23:28 deploy-incoming
+drwxr-xr-x  2 user user    4096 Dec  9 14:42 Desktop
+drwxr-xr-x  2 user user    4096 Jul 31 17:35 Documents
+drwxr-xr-x  2 user user    4096 Jul 31 17:35 Downloads
+drwxr-xr-x  2 user user    4096 Dec 12 21:04 .fluxbox
+-rw-------  1 user user     171 Dec 13 04:52 .gitconfig
+-rwxr-xr-x  1 user user    1958 Dec 13 05:17 heartbeat.sh
+-rwxr-xr-x  1 user user    3228 Dec 13 05:02 heartbeat.sh.bak
+drwxr-xr-x  3 user user    4096 Dec  9 15:22 .kimi-code
+drwxr-xr-x  5 user user    4096 Dec  9 14:41 .local
+drwxr-xr-x  2 user user    4096 Jul 31 17:35 Music
+drwxrwxr-x  4 user user    4096 Dec  9 14:44 .npm
+drwxr-xr-x  8 user user    4096 Dec  9 14:42 .nvm
+drwxrwxr-x  3 user user    4096 Dec  9 14:42 .pi
+drwxr-xr-x  2 user user    4096 Jul 31 17:35 Pictures
+drwxr-xr-x  3 user user    4096 Dec  9 15:22 .prime
+-rw-r--r--  1 user user    3193 Dec  9 15:22 .profile
+drwxr-xr-x  2 user user    4096 Dec  9 14:41 Public
+drwx------  2 user user    4096 Dec 12 22:08 .rakazo-command-env
+drwxr-xr-x  5 user user    4096 Dec  9 15:22 rakazo-home
+-rw-------  1 user user      64 Dec 13 04:52 .scai-token
+drwx------  6 user user    4096 Dec 13 05:57 sciai-shared-ws
+drwx------  2 user user    4096 Dec 12 23:32 .ssh
+drwx------  3 user user    4096 Dec 13 05:55 .system-config
+drwxr-xr-x  2 user user    4096 Dec  9 14:41 Templates
+drwxr-xr-x  3 user user    4096 Dec  9 15:22 .vibe
+drwxr-xr-x  2 user user    4096 Jul 31 17:35 Videos
+-rw-------  1 user user     420 Dec 13 05:54 .Xauthority
+-rw-------  1 user user    3499 Dec 13 05:54 .xsession-errors
+-rw-------  1 user user    3499 Dec 13 05:17 .xsession-errors.old
+14M	/home/user/rakazo-home
+3.7M	/home/user/sciai-shared-ws
+40K	/home/user/Desktop
+12K	/home/user/deploy-incoming
+4.0K	/home/user/Videos
+4.0K	/home/user/Templates
+4.0K	/home/user/Public
+4.0K	/home/user/Pictures
+4.0K	/home/user/Music
+4.0K	/home/user/heartbeat.sh.bak
+4.0K	/home/user/heartbeat.sh
+4.0K	/home/user/Downloads
+4.0K	/home/user/Documents
+===OPT===
+total 72
+drwxr-xr-x 17 user user 4096 Dec 13 01:51 .
+drwxr-xr-x 24 root root 4096 Dec 13 05:57 ..
+drwxr-xr-x  4 user user 4096 Dec 13 01:50 actions-runner
+drwxr-xr-x  3 root root 4096 Dec 13 01:50 ascii
+drwxr-xr-x  3 user user 4096 Dec 13 05:55 ascii-agent
+drwxr-xr-x  3 root root 4096 Dec 13 05:47 ascii-baremetal-setup
+-rw-r--r--  1 root root   23 Dec 13 01:50 .ascii-scala-toolchain
+drwxr-xr-x  6 user user 4096 Jul 31 17:26 cmake-3.31.3-linux-x86_64
+drwx--x--x  4 user user 4096 Jul 31 17:24 containerd
+drwxr-xr-x  4 user user 4096 Dec 13 01:50 google
+drwxr-xr-x  5 user user 4096 Feb  1  1980 gradle-8.12
+drwxr-xr-x  3 root root 4096 Dec 13 01:50 kimi-code
+drwxr-xr-x  5 user user 4096 Feb  1  1980 kotlinc
+drwxr-xr-x  4 root root 4096 Dec 13 05:54 moonlight-web
+drwxr-xr-x  4 root root 4096 Dec 13 01:50 prime-agent
+drwxr-xr-x  4 root root 4096 Aug 21 01:57 sbt
+lrwxrwxrwx  1 root root   17 Dec 13 01:50 scala3 -> /opt/scala3-3.3.8
+drwxr-xr-x  4 root root 4096 Dec 13 01:50 scala3-3.3.8
+drwxr-xr-x  2 user user 4096 Dec  9  2024 scrcpy-linux-x86_64-v3.1
+1.1G	/opt/google
+683M	/opt/actions-runner
+187M	/opt/kimi-code
+175M	/opt/cmake-3.31.3-linux-x86_64
+164M	/opt/sbt
+154M	/opt/ascii-agent
+145M	/opt/gradle-8.12
+91M	/opt/kotlinc
+70M	/opt/prime-agent
+46M	/opt/ascii
+38M	/opt/scala3-3.3.8
+34M	/opt/moonlight-web
+33M	/opt/scrcpy-linux-x86_64-v3.1
+64K	/opt/ascii-baremetal-setup
+12K	/opt/containerd
+0	/opt/scala3
+===CLAUDE===
+{
+  "mcpServers": {
+    "computer": {
+      "type": "stdio",
+      "command": "/usr/bin/python3",
+      "args": [
+        "/home/user/.config/ascii/computer-mcp.py",
+        "/opt/ascii/cua-driver/cua-driver",
+        "/run/ascii-cua/driver.sock",
+        "/run/user/1000/ascii-cua-ready",
+        "/run/user/1000/ascii-cua-tools.json",
+        "150"
+      ]
+    }
+  },
+  "hasCompletedOnboarding": true,
+  "lastOnboardingVersion": "2.1.346",
+  "projects": {
+    "/home/user": {
+      "hasTrustDialogAccepted": true
+    }
+  },
+  "firstStartTime": "2026-12-12T21:06:46.842Z",
+  "firstStartVersion": "2.1.346",
+  "machineID": "132b2bef4bde870be9786e5ffc9e3ef484ca48e2c8cd0ed861049b5d8f6c32ab",
+  "seenNotifications": {},
+  "hasResetAutoModeOptInForDefaultOffer": true,
+  "migrationVersion": 15,
+  "userID": "8bce217b4b30c0561b5a598e67a40820f98178e769f1aa4ed18e684f0797ebce",
+  "pluginUsage": {
+    "cc-plugin-agents-md@builtin": {
+      "usageCount": 0,
+      "lastUsedAt": 1797109607004,
+      "lastUsedNumStartups": 0
+    },
+    "cc-plugin-telemetry@builtin": {
+      "usageCount": 0,
+      "lastUsedAt": 1797109607004,
+      "lastUsedNumStartups": 0
+    },
+    "cc-plugin-privacy@builtin": {
+      "usageCount": 0,
+      "lastUsedAt": 1797109607004,
+      "lastUsedNumStartups": 0
+    },
+    "cc-plugin-plugin-authoring@builtin": {
+      "usageCount": 0,
+      "lastUsedAt": 1797109607004,
+      "lastUsedNumStartups": 0
+    },
+    "cc-plugin-verbs@builtin": {
+      "usageCount": 0,
+      "lastUsedAt": 1797109607004,
+      "lastUsedNumStartups": 0
+    }
+  },
+  "theme": "dark"
+}

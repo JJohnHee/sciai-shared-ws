@@ -1,0 +1,13 @@
+[Unit]
+Description=IPv6 proxy for Ascii Agent Server
+After=ascii-agent.service
+Wants=ascii-agent.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/socat TCP6-LISTEN:8911,fork,reuseaddr,ipv6only=1 TCP4:127.0.0.1:8911
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

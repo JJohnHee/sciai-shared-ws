@@ -1,0 +1,14 @@
+[Unit]
+Description=Drop IPv4 packets with options before TCP (CVE-2026-98432)
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/libexec/ascii-ipv4-options-guard.sh
+
+[Install]
+WantedBy=multi-user.target

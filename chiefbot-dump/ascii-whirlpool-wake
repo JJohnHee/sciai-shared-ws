@@ -1,0 +1,748 @@
+#!/usr/bin/env python3
+"""Guest clean-room template freeze barrier and synchronous wake re-identity hook.
+
+Ordered BEFORE `cloud-init-local.service`, networking, and `sshd` (see `ascii-wake.service`):
+1. In clean-room template capture mode (seed contains `instance-id: ascii-clean-room-template`),
+   verifies no non-loopback network interface is UP (keeping TCP ISN/timestamp/syncookie keys
+   uninitialized), wipes any pre-existing SSH keys/machine-id/random-seed, flushes caches,
+   freezes the writable filesystem, emits `ASCII_TEMPLATE_FROZEN` directly on `/dev/console`,
+   and polls the seed block device via aligned `O_DIRECT` reads every 10 ms until a woken box's
+   new `instance-id` appears.
+2. Immediately upon wake (template wake or same-customer CoW fork `--fork-reidentity`), before
+   unfreezing/releasing customer services or networking:
+   - Synchronously reseeds the guest kernel CRNG from `/dev/hwrng` (`virtio-rng`, mandatory —
+     fails closed if absent) plus fresh per-box seed nonce via `RNDADDENTROPY` + `RNDRESEEDCRNG`.
+   - Always unfreezes the writable filesystem in a `finally` block so no error leaves a box hung.
+   - Writes a fresh 128-bit `/etc/machine-id` (and `/var/lib/dbus/machine-id`), refreshes
+     `/var/lib/systemd/random-seed`, clears stale SSH host keys (or regenerates fresh Ed25519
+     keys in fork mode), updates guest NIC MAC addresses matched by `set-name` / bus order (never
+     alphabetical name order), and brings links back up in fork mode.
+   - Re-execs PID 1 (`systemctl daemon-reexec`) and restarts `systemd-journald` so no long-lived
+     daemon retains pre-snapshot userspace PRNG state.
+
+Security note (documented residual shared state for clean-room golden templates):
+   Kernel boot-time values established before the pre-network freeze (KASLR slide, early kernel
+   stack canaries, and `/proc/sys/kernel/random/boot_id`) remain shared across boxes woken from
+   the same clean-room template. All customer-facing cryptographic state (CRNG, SSH host keys,
+   TLS/WireGuard keys, TCP sequence/timestamp/syncookie secrets, machine-id, MAC/IP) is unique
+   per box and generated strictly after synchronous `virtio-rng` reseeding.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import glob
+import hashlib
+import mmap
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+RNDADDENTROPY = 0x40085203
+RNDRESEEDCRNG = 0x5207
+CLEAN_ROOM_INSTANCE_ID = "ascii-clean-room-template"
+DIRECT_READ_BYTES = 512 * 1024  # 512 KiB covers every NoCloud seed.iso
+
+
+def log(msg: str) -> None:
+    sys.stderr.write(f"[ascii-wake] {msg}\n")
+    sys.stderr.flush()
+
+
+def emit_console(line: str) -> None:
+    """Writes directly to /dev/console (never blocks on a frozen journald)."""
+    msg = line if line.endswith("\n") else f"{line}\n"
+    for target in ("/dev/console", "/dev/ttyS0"):
+        if os.path.exists(target):
+            try:
+                fd = os.open(target, os.O_WRONLY | os.O_NOCTTY)
+                try:
+                    os.write(fd, msg.encode("ascii", errors="replace"))
+                    return
+                finally:
+                    os.close(fd)
+            except OSError:
+                continue
+    sys.stdout.write(msg)
+    sys.stdout.flush()
+
+
+def find_seed_device(explicit: str | None) -> str | None:
+    if explicit and os.path.exists(explicit):
+        return explicit
+    for candidate in (
+        "/dev/disk/by-label/cidata",
+        "/dev/disk/by-label/CIDATA",
+        "/dev/vdb",
+        "/dev/vdc",
+    ):
+        if os.path.exists(candidate):
+            return os.path.realpath(candidate)
+    return None
+
+
+def read_direct(dev_path: str, max_bytes: int = DIRECT_READ_BYTES) -> bytes:
+    """Reads the seed block device bypassing the guest kernel page cache."""
+    fd = os.open(dev_path, os.O_RDONLY | os.O_DIRECT)
+    try:
+        st_size = os.lseek(fd, 0, os.SEEK_END)
+        os.lseek(fd, 0, os.SEEK_SET)
+        want = min(max_bytes, ((st_size + 4095) // 4096) * 4096)
+        if want <= 0:
+            want = 65536
+        buf = mmap.mmap(-1, want)
+        try:
+            n = os.readv(fd, [buf])
+            return buf[:n]
+        finally:
+            buf.close()
+    finally:
+        os.close(fd)
+
+
+def extract_instance_id(raw: bytes) -> str:
+    m = re.search(rb"instance-id:\s*([A-Za-z0-9._-]+)", raw)
+    return m.group(1).decode("ascii", errors="ignore") if m else ""
+
+
+def extract_seed_nic_specs(raw: bytes) -> list[tuple[str | None, str]]:
+    """Extracts (set_name_or_none, mac) tuples in declaration order from NoCloud network-config.
+
+    Preserves explicit `set-name` (e.g. `ens3` for public0, `enp7s0` for nat0) so MAC
+    assignment never depends on alphabetical interface name sorting.
+    """
+    text = raw.decode("latin1", errors="ignore")
+    specs: list[tuple[str | None, str]] = []
+    seen_macs: set[str] = set()
+    # Match each macaddress line and inspect the following few lines for `set-name:`.
+    lines = text.splitlines()
+    for idx, line in enumerate(lines):
+        m_mac = re.search(
+            r"macaddress:\s*[\"']?([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})[\"']?",
+            line,
+        )
+        if not m_mac:
+            continue
+        mac = m_mac.group(1).lower()
+        if mac in seen_macs:
+            continue
+        seen_macs.add(mac)
+        set_name: str | None = None
+        for look in lines[idx + 1 : idx + 6]:
+            if re.match(r"^\s{2}[A-Za-z0-9_-]+:\s*$", look):
+                break
+            m_name = re.search(r"set-name:\s*[\"']?([A-Za-z0-9._-]+)[\"']?", look)
+            if m_name:
+                set_name = m_name.group(1)
+                break
+        specs.append((set_name, mac))
+    return specs
+
+
+def extract_hostname(raw: bytes) -> str:
+    m = re.search(rb"local-hostname:\s*([A-Za-z0-9._-]+)", raw)
+    return m.group(1).decode("ascii", errors="ignore") if m else ""
+
+
+def reseed_crng_sync(seed_raw: bytes) -> None:
+    """Synchronously mixes mandatory /dev/hwrng (virtio-rng) + seed nonce into kernel CRNG."""
+    if not os.path.exists("/dev/hwrng"):
+        raise RuntimeError(
+            "mandatory /dev/hwrng (virtio-rng) missing; refusing wake without host entropy"
+        )
+    with open("/dev/hwrng", "rb", buffering=0) as fh:
+        hw_bytes = fh.read(64)
+    if len(hw_bytes) < 32:
+        raise RuntimeError(
+            f"/dev/hwrng returned insufficient entropy: {len(hw_bytes)} bytes"
+        )
+    # Only credit bits sourced directly from host virtio-rng (never over-credit derived digests).
+    seed_digest = hashlib.sha512(
+        seed_raw + struct.pack("<Q", time.time_ns()) + hw_bytes
+    ).digest()
+    entropy = hw_bytes + seed_digest
+    entropy_bits = len(hw_bytes) * 8
+    payload = struct.pack("ii", entropy_bits, len(entropy)) + entropy
+
+    fd = os.open("/dev/urandom", os.O_RDWR)
+    try:
+        fcntl.ioctl(fd, RNDADDENTROPY, payload)
+        fcntl.ioctl(fd, RNDRESEEDCRNG, 0)
+    finally:
+        os.close(fd)
+
+
+def check_no_network_up() -> None:
+    """Refuses clean-room capture if any non-loopback network interface is already UP."""
+    for oper in glob.glob("/sys/class/net/*/operstate"):
+        iface = oper.split("/")[4]
+        if iface == "lo":
+            continue
+        try:
+            state = open(oper, "r", encoding="utf-8").read().strip()
+        except OSError:
+            continue
+        if state == "up":
+            raise RuntimeError(
+                f"clean-room capture refused: interface {iface} is already UP (TCP keys may be initialized)"
+            )
+
+
+def _virtio_ifaces_in_bus_order() -> list[str]:
+    """Returns non-loopback device-backed NIC names ordered by sysfs bus/virtio device path."""
+    entries: list[tuple[str, str]] = []
+    for dev in glob.glob("/sys/class/net/*"):
+        name = os.path.basename(dev)
+        dev_link = os.path.join(dev, "device")
+        if name == "lo" or not os.path.exists(dev_link):
+            continue
+        bus_path = os.path.realpath(dev_link)
+        # Natural sort key so virtio2 precedes virtio10 and PCI slots sort numerically.
+        key = re.sub(r"(\d+)", lambda m: f"{int(m.group(1)):08d}", bus_path)
+        entries.append((key, name))
+    entries.sort()
+    return [name for _, name in entries]
+
+
+def apply_macs_to_virtio_nics(
+    specs: list[tuple[str | None, str]], bring_up: bool = False
+) -> None:
+    if not specs:
+        return
+    available = _virtio_ifaces_in_bus_order()
+    assigned: list[tuple[str, str]] = []
+    used: set[str] = set()
+
+    # First pass: match any spec whose explicit `set-name` already exists as an interface.
+    unmatched_specs: list[tuple[str | None, str]] = []
+    for set_name, mac in specs:
+        if set_name and set_name in available and set_name not in used:
+            assigned.append((set_name, mac))
+            used.add(set_name)
+        else:
+            unmatched_specs.append((set_name, mac))
+
+    # Second pass: assign remaining specs in deterministic bus/virtio device order (public0, nat0).
+    remaining_ifaces = [n for n in available if n not in used]
+    for (_, mac), iface in zip(unmatched_specs, remaining_ifaces):
+        assigned.append((iface, mac))
+    if len(assigned) < len(specs):
+        raise RuntimeError(
+            f"expected {len(specs)} virtio NICs for MAC assignment, found {len(available)}"
+        )
+
+    for iface, mac in assigned:
+        subprocess.run(["ip", "link", "set", "dev", iface, "down"], check=False)
+        subprocess.run(["ip", "addr", "flush", "dev", iface], check=False)
+        subprocess.run(["ip", "neigh", "flush", "dev", iface], check=False)
+        rc = subprocess.run(["ip", "link", "set", "dev", iface, "address", mac], check=False)
+        if rc.returncode != 0:
+            raise RuntimeError(f"failed to set MAC {mac} on {iface} (rc={rc.returncode})")
+        if bring_up:
+            up_rc = subprocess.run(["ip", "link", "set", "dev", iface, "up"], check=False)
+            if up_rc.returncode != 0:
+                raise RuntimeError(f"failed to bring up {iface} (rc={up_rc.returncode})")
+
+
+def write_fresh_machine_id_and_seed() -> None:
+    mid = os.urandom(16).hex()
+    for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+        if os.path.isdir(os.path.dirname(path)):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(f"{mid}\n")
+            os.chmod(path, 0o444)
+    rand_seed = "/var/lib/systemd/random-seed"
+    if os.path.isdir(os.path.dirname(rand_seed)):
+        with open(rand_seed, "wb") as fh:
+            fh.write(os.urandom(512))
+        os.chmod(rand_seed, 0o600)
+
+
+def wipe_ssh_host_keys() -> None:
+    for path in glob.glob("/etc/ssh/ssh_host_*"):
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def install_root_authorized_keys_from_user_data(
+    user_data_text: str, auth_keys_path: str = "/root/.ssh/authorized_keys"
+) -> bool:
+    """Install root ssh_authorized_keys from the child's NoCloud user-data."""
+    m = re.search(
+        r"ssh_authorized_keys:\s*\n((?:\s+-\s+[^\n]+\n?)+)",
+        user_data_text,
+    )
+    if not m:
+        return False
+    keys: list[str] = []
+    for line in m.group(1).splitlines():
+        mk = re.match(r"^\s+-\s+((?:ssh-|ecdsa-sha2-|sk-)\S+\s+\S+.*?)\s*$", line)
+        if mk:
+            keys.append(mk.group(1))
+    if not keys:
+        return False
+    ssh_dir = os.path.dirname(auth_keys_path)
+    os.makedirs(ssh_dir, mode=0o700, exist_ok=True)
+    os.chmod(ssh_dir, 0o700)
+    tmp_path = f"{auth_keys_path}.tmp"
+    fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, ("\n".join(keys) + "\n").encode("utf-8"))
+    finally:
+        os.close(fd)
+    os.replace(tmp_path, auth_keys_path)
+    return True
+
+
+def regenerate_ssh_host_keys_from_seed_or_fresh(seed_dev: str) -> None:
+    """In fork mode (after cloud-init already ran), regenerate fresh SSH host keys and root authorized_keys."""
+    wipe_ssh_host_keys()
+    subprocess.run(["blockdev", "--flushbufs", seed_dev], check=False)
+    mnt = tempfile.mkdtemp(prefix="ascii-wake-seed-")
+    installed = False
+    try:
+        rc = subprocess.run(["mount", "-o", "ro", seed_dev, mnt], check=False)
+        if rc.returncode == 0:
+            ud = os.path.join(mnt, "user-data")
+            if os.path.isfile(ud):
+                text = open(ud, "r", encoding="utf-8", errors="ignore").read()
+                install_root_authorized_keys_from_user_data(text)
+                m_priv = re.search(r"ed25519_private:\s*\|\n((?:    .*\n)+)", text)
+                m_pub = re.search(r"ed25519_public:\s*(ssh-ed25519 [^\n]+)", text)
+                if m_priv and m_pub:
+                    priv = "".join(
+                        line[4:] for line in m_priv.group(1).splitlines(keepends=True)
+                    )
+                    priv_path = "/etc/ssh/ssh_host_ed25519_key"
+                    pub_path = "/etc/ssh/ssh_host_ed25519_key.pub"
+                    with open(priv_path, "w", encoding="utf-8") as fh:
+                        fh.write(priv)
+                    os.chmod(priv_path, 0o600)
+                    with open(pub_path, "w", encoding="utf-8") as fh:
+                        fh.write(m_pub.group(1).strip() + "\n")
+                    os.chmod(pub_path, 0o644)
+                    installed = True
+            subprocess.run(["umount", mnt], check=False)
+    finally:
+        shutil.rmtree(mnt, ignore_errors=True)
+    if not installed and shutil.which("ssh-keygen"):
+        subprocess.run(
+            ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", "/etc/ssh/ssh_host_ed25519_key"],
+            check=True,
+        )
+
+
+def resolve_freeze_mount(freeze_mount: str) -> str | None:
+    if os.path.ismount(freeze_mount):
+        return freeze_mount
+    try:
+        for line in open("/proc/mounts", "r", encoding="utf-8"):
+            parts = line.split()
+            if len(parts) >= 3 and parts[1] == "/" and parts[2] != "overlay":
+                return "/"
+    except OSError:
+        pass
+    return None
+
+
+def freeze_writable_fs(freeze_mount: str) -> str:
+    target = resolve_freeze_mount(freeze_mount)
+    if not target:
+        raise RuntimeError(
+            f"clean-room capture refused: no writable filesystem mount found for {freeze_mount}"
+        )
+    subprocess.run(["sync"], check=False)
+    for sysctl_path, val in (
+        ("/proc/sys/vm/drop_caches", "3\n"),
+        ("/proc/sys/vm/compact_memory", "1\n"),
+    ):
+        try:
+            with open(sysctl_path, "w", encoding="utf-8") as fh:
+                fh.write(val)
+        except OSError:
+            pass
+    rc = subprocess.run(["fsfreeze", "-f", target], check=False)
+    if rc.returncode != 0:
+        raise RuntimeError(
+            f"clean-room capture refused: fsfreeze -f {target} failed with status {rc.returncode}"
+        )
+    return target
+
+
+def unfreeze_writable_fs(frozen_target: str | None) -> None:
+    if frozen_target:
+        subprocess.run(["fsfreeze", "-u", frozen_target], check=False)
+
+
+def run_clean_room_barrier(seed_dev: str, freeze_mount: str) -> int:
+    raw = read_direct(seed_dev)
+    orig_id = extract_instance_id(raw)
+    if orig_id != CLEAN_ROOM_INSTANCE_ID:
+        return 0
+
+    check_no_network_up()
+    if not os.path.exists("/dev/hwrng"):
+        raise RuntimeError("clean-room capture refused: /dev/hwrng (virtio-rng) is absent")
+    wipe_ssh_host_keys()
+    for p in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+        if os.path.exists(p):
+            open(p, "w", encoding="utf-8").close()
+    for p in ("/var/lib/systemd/random-seed",):
+        if os.path.exists(p):
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+    if os.path.isdir("/var/lib/cloud"):
+        shutil.rmtree("/var/lib/cloud", ignore_errors=True)
+
+    frozen_target = freeze_writable_fs(freeze_mount)
+    try:
+        emit_console("ASCII_TEMPLATE_FROZEN")
+
+        while True:
+            time.sleep(0.01)
+            try:
+                new_raw = read_direct(seed_dev)
+            except OSError:
+                continue
+            new_id = extract_instance_id(new_raw)
+            if new_id and new_id != orig_id:
+                try:
+                    # Synchronous CRNG reseed FIRST before unfreezing or writing any identity file.
+                    reseed_crng_sync(new_raw)
+                    unfreeze_writable_fs(frozen_target)
+                    frozen_target = None
+                    subprocess.run(["blockdev", "--flushbufs", seed_dev], check=False)
+                    write_fresh_machine_id_and_seed()
+                    apply_macs_to_virtio_nics(extract_seed_nic_specs(new_raw), bring_up=False)
+                    hostname = extract_hostname(new_raw)
+                    if hostname:
+                        subprocess.run(["hostname", hostname], check=False)
+                    subprocess.run(["systemctl", "daemon-reexec"], check=False)
+                    subprocess.run(["systemctl", "try-restart", "systemd-journald"], check=False)
+                    emit_console(f"ASCII_TEMPLATE_WOKEN instance_id={new_id}")
+                    return 0
+                except Exception as exc:
+                    emit_console(f"ASCII_TEMPLATE_ERROR {exc}")
+                    raise
+    finally:
+        # Never leave the writable filesystem frozen if any error occurs during wake.
+        unfreeze_writable_fs(frozen_target)
+
+
+def _strip_shell_block(text: str, start_marker: str, end_marker: str) -> str:
+    pattern = re.compile(
+        rf"^[^\n]*{re.escape(start_marker)}[^\n]*\n.*?^[^\n]*{re.escape(end_marker)}[^\n]*\n?",
+        re.MULTILINE | re.DOTALL,
+    )
+    return pattern.sub("", text)
+
+
+def _scrub_bashrc_secret_blocks(path: str) -> None:
+    try:
+        if not os.path.isfile(path) or os.path.islink(path):
+            return
+        with open(path, "r", encoding="utf-8", errors="ignore") as fh:
+            before = fh.read()
+        after = before
+        for start_m, end_m in (
+            ("ASCII ENVIRONMENT VARIABLES START", "ASCII ENVIRONMENT VARIABLES END"),
+            ("ASCII TOOL ENV START", "ASCII TOOL ENV END"),
+            ("ASCII TOKEN START", "ASCII TOKEN END"),
+            ("ASCII GITHUB TOKEN START", "ASCII GITHUB TOKEN END"),
+        ):
+            after = _strip_shell_block(after, start_m, end_m)
+        after = re.sub(r"^\s*export\s+GITHUB_TOKEN=.*\n?", "", after, flags=re.MULTILINE)
+        if after != before:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(after)
+    except OSError:
+        pass
+
+
+def extract_seed_ipv6(raw: bytes) -> str:
+    text = raw.decode("latin1", errors="ignore")
+    m = re.search(r"addresses:\s*\n\s*-\s*[\"']?([0-9a-fA-F:]+)(?:/\d+)?[\"']?", text)
+    if m and ":" in m.group(1):
+        return m.group(1)
+    return ""
+
+
+def extract_seed_shared_key(raw: bytes) -> str:
+    text = raw.decode("latin1", errors="ignore")
+    m = re.search(r"(?:^|\n)\s*(?:SHARED_KEY=|shared_key:\s*)[\"']?([A-Za-z0-9._-]{32,128})[\"']?", text)
+    return m.group(1) if m else ""
+
+
+def rotate_agent_env_file(
+    raw: bytes,
+    env_path: str = "/opt/ascii-agent/.env",
+) -> None:
+    """Rewrite /opt/ascii-agent/.env in place instead of unlinking it.
+
+    `ascii-agent.service` requires `EnvironmentFile=/opt/ascii-agent/.env` (without `-`).
+    Deleting the file prevents the unit from ever restarting; rotating `SHARED_KEY` (from
+    seed or fresh post-reseed CRNG) and updating `MACHINE_ID` / `MACHINE_IP` invalidates
+    the parent's secret while keeping the service startable.
+    """
+    if not os.path.isfile(env_path) or os.path.islink(env_path):
+        return
+    try:
+        st = os.stat(env_path)
+        with open(env_path, "r", encoding="utf-8", errors="ignore") as fh:
+            lines = fh.read().splitlines()
+    except OSError:
+        return
+
+    new_key = extract_seed_shared_key(raw) or os.urandom(32).hex()
+    new_hostname = extract_hostname(raw)
+    new_ipv6 = extract_seed_ipv6(raw)
+
+    out: list[str] = []
+    saw_key = False
+    saw_id = False
+    saw_ip = False
+    for line in lines:
+        if line.startswith("SHARED_KEY="):
+            out.append(f"SHARED_KEY={new_key}")
+            saw_key = True
+        elif new_hostname and line.startswith("MACHINE_ID="):
+            out.append(f"MACHINE_ID={new_hostname}")
+            saw_id = True
+        elif new_ipv6 and line.startswith("MACHINE_IP="):
+            out.append(f"MACHINE_IP={new_ipv6}")
+            saw_ip = True
+        else:
+            out.append(line)
+    if not saw_key:
+        out.append(f"SHARED_KEY={new_key}")
+    if new_hostname and not saw_id:
+        out.append(f"MACHINE_ID={new_hostname}")
+    if new_ipv6 and not saw_ip:
+        out.append(f"MACHINE_IP={new_ipv6}")
+
+    tmp_path = f"{env_path}.tmp"
+    try:
+        fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            os.write(fd, ("\n".join(out) + "\n").encode("utf-8"))
+        finally:
+            os.close(fd)
+        try:
+            os.chown(tmp_path, st.st_uid, st.st_gid)
+        except OSError:
+            pass
+        os.replace(tmp_path, env_path)
+    except OSError:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+
+
+def scrub_fork_credentials(raw: bytes = b"") -> None:
+    """Remove parent git, CLI, shared-env, and LLM credentials and rotate agent .env before fork networking comes up.
+
+    Note: in-guest re-identity and credential scrubbing are defense-in-depth for same-owner forks;
+    host-enforced `BOX_ORG` + `BOX_OWNER` matching is the cross-user security boundary because a
+    guest controls `/dev/ttyS0` output.
+    """
+    if os.environ.get("ASCII_FORK_SCRUB_SECRETS", "1") == "0":
+        return
+    rotate_agent_env_file(raw)
+    # Exact platform secret stores matching backend/agents-server/src/handlers/scrubOwnerSecrets.ts
+    # plus the tmpfs secret store and shared-env carried inside the RAM snapshot.
+    static_files = [
+        "/run/ascii-secrets/env.sh",
+        "/opt/ascii-agent/secret-env.sh",
+    ]
+    glob_patterns = [
+        "/run/ascii-secrets/*",
+    ]
+    for home in ("/home/user", "/root"):
+        _scrub_bashrc_secret_blocks(f"{home}/.bashrc")
+        static_files.extend(
+            [
+                f"{home}/.ascii/shared-env",
+                f"{home}/.config/gh/hosts.yml",
+                f"{home}/.git-credentials",
+                f"{home}/.netrc",
+                f"{home}/.codex/auth.json",
+                f"{home}/.config/codex/auth.json",
+                f"{home}/.claude/.credentials.json",
+                f"{home}/.config/claude/.credentials.json",
+                f"{home}/.pi/agent/auth.json",
+                f"{home}/.pi/agent/extensions/llmgateway.ts",
+                f"{home}/.prime/agent/auth.json",
+                f"{home}/.prime/agent/extensions/llmgateway.ts",
+                f"{home}/.local/share/opencode/auth.json",
+                f"{home}/.kimi-code/credentials/kimi-code.json",
+                f"{home}/.config/ascii/boat/config.json",
+                f"{home}/.config/ascii/boat-dev/config.json",
+                f"{home}/.config/ascii/box/config.json",
+                f"{home}/.config/ascii/box-dev/config.json",
+            ]
+        )
+        glob_patterns.extend(
+            [
+                f"{home}/.ssh/id_*",
+                f"{home}/.config/ascii/*/config.json",
+            ]
+        )
+    targets = list(static_files)
+    for pat in glob_patterns:
+        targets.extend(glob.glob(pat))
+    for path in targets:
+        try:
+            if os.path.isfile(path) or os.path.islink(path):
+                os.unlink(path)
+        except OSError:
+            pass
+
+
+def scrub_wireguard(wg_dir: str = "/etc/wireguard") -> None:
+    """Tear down and remove the parent's WireGuard interface and config on a fork.
+
+    A forked child must never share the parent's WireGuard private key or tunnel IP
+    on the cert-gateway mesh.
+    """
+    if shutil.which("systemctl"):
+        subprocess.run(["systemctl", "disable", "--now", "wg-quick@wg0"], check=False)
+    if shutil.which("ip"):
+        subprocess.run(["ip", "link", "delete", "dev", "wg0"], check=False)
+    for path in glob.glob(os.path.join(wg_dir, "*")):
+        try:
+            if os.path.isfile(path) or os.path.islink(path):
+                os.unlink(path)
+        except OSError:
+            pass
+
+
+def run_fork_reidentity(seed_dev: str) -> int:
+    raw = read_direct(seed_dev)
+    # Isolate guest networking immediately before rotating identity and scrubbing secrets.
+    for iface in _virtio_ifaces_in_bus_order():
+        subprocess.run(["ip", "link", "set", "dev", iface, "down"], check=False)
+    if shutil.which("ss"):
+        subprocess.run(["ss", "-K", "state", "connected"], check=False)
+    scrub_wireguard()
+    reseed_crng_sync(raw)
+    if shutil.which("blockdev"):
+        subprocess.run(["blockdev", "--flushbufs", seed_dev], check=False)
+    scrub_fork_credentials(raw)
+    write_fresh_machine_id_and_seed()
+    regenerate_ssh_host_keys_from_seed_or_fresh(seed_dev)
+    apply_macs_to_virtio_nics(extract_seed_nic_specs(raw), bring_up=True)
+    hostname = extract_hostname(raw)
+    if hostname and shutil.which("hostname"):
+        subprocess.run(["hostname", hostname], check=False)
+    # Re-apply cloud-init network config for the forked box's new IPv6/NAT IPv4.
+    if shutil.which("cloud-init"):
+        subprocess.run(["cloud-init", "clean", "--logs"], check=False)
+        subprocess.run(["cloud-init", "init", "--local"], check=False)
+    if shutil.which("netplan"):
+        subprocess.run(["netplan", "apply"], check=False)
+    elif shutil.which("systemctl"):
+        subprocess.run(["systemctl", "try-restart", "systemd-networkd"], check=False)
+    if shutil.which("systemctl"):
+        subprocess.run(["systemctl", "daemon-reexec"], check=False)
+        subprocess.run(
+            [
+                "systemctl",
+                "try-restart",
+                "systemd-journald",
+                "ssh",
+                "sshd",
+                "ascii-agent.service",
+            ],
+            check=False,
+        )
+    emit_console(f"ASCII_FORK_REIDENTIFIED instance_id={extract_instance_id(raw)}")
+    return 0
+
+
+def run_fork_watcher(seed_dev_arg: str | None, console_path: str = "/dev/ttyS0") -> int:
+    """Wait on the host-only serial FIFO for host control triggers:
+      - `ASCII_FORK_REID <hex-nonce>`: runs `run_fork_reidentity()` and confirms
+        `ASCII_FORK_WOKEN <nonce>` on `/dev/ttyS0`.
+      - `ASCII_HIBERNATE_SYNC <hex-nonce>`: flushes dirty guest buffers via `sync`
+        and confirms `ASCII_HIBERNATE_SYNCED <nonce>` before the host pauses the VMM.
+    """
+    import termios
+
+    reid_re = re.compile(r"^ASCII_FORK_REID ([0-9a-f]{16,64})$")
+    sync_re = re.compile(r"^ASCII_HIBERNATE_SYNC ([0-9a-f]{16,64})$")
+    fd = os.open(console_path, os.O_RDONLY | os.O_NOCTTY)
+    close_fd = True
+    try:
+        try:
+            attrs = termios.tcgetattr(fd)
+            attrs[3] &= ~(termios.ECHO | termios.ECHOE | termios.ECHOK | termios.ECHONL)
+            termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        except termios.error:
+            pass
+        close_fd = False
+        with os.fdopen(fd, "r", encoding="utf-8", errors="ignore", buffering=1) as fh:
+            for raw_line in fh:
+                line = raw_line.strip()
+                m_sync = sync_re.match(line)
+                if m_sync:
+                    nonce = m_sync.group(1)
+                    try:
+                        subprocess.run(["sync"], check=True)
+                        emit_console(f"ASCII_HIBERNATE_SYNCED {nonce}")
+                    except Exception as exc:
+                        emit_console(f"ASCII_HIBERNATE_SYNC_ERROR {nonce} {exc}")
+                    continue
+                m = reid_re.match(line)
+                if not m:
+                    continue
+                nonce = m.group(1)
+                try:
+                    seed_dev = find_seed_device(seed_dev_arg)
+                    if not seed_dev:
+                        raise RuntimeError("NoCloud seed device not found")
+                    run_fork_reidentity(seed_dev)
+                    emit_console(f"ASCII_FORK_WOKEN {nonce}")
+                except Exception as exc:
+                    emit_console(f"ASCII_FORK_ERROR {nonce} {exc}")
+    finally:
+        if close_fd:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--seed-dev", default=None)
+    parser.add_argument("--freeze-mount", default="/run/ascii-mapped/disk")
+    parser.add_argument("--fork-reidentity", action="store_true")
+    parser.add_argument("--watch-fork", action="store_true")
+    parser.add_argument("--console", default="/dev/ttyS0")
+    args = parser.parse_args()
+
+    if args.watch_fork:
+        return run_fork_watcher(args.seed_dev, args.console)
+
+    seed_dev = find_seed_device(args.seed_dev)
+    if not seed_dev:
+        return 0
+    if args.fork_reidentity:
+        return run_fork_reidentity(seed_dev)
+    return run_clean_room_barrier(seed_dev, args.freeze_mount)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,11 @@
+[Unit]
+Description=Probe host shared file cache and sync apt mirror list
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/ascii/file-cache-probe.sh
+
+[Install]
+WantedBy=multi-user.target

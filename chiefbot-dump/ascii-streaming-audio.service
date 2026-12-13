@@ -1,0 +1,23 @@
+[Unit]
+Description=Ascii streaming audio
+Requires=sunshine-audio-group.service
+After=sunshine-audio-group.service
+Before=sunshine.service
+
+[Service]
+Type=simple
+User=user
+Group=ascii-streaming-audio
+Environment=HOME=/home/user
+Environment=XDG_RUNTIME_DIR=/run/ascii-streaming-audio
+Environment=PULSE_RUNTIME_PATH=/run/ascii-streaming-audio/pulse
+RuntimeDirectory=ascii-streaming-audio
+RuntimeDirectoryMode=0750
+ExecStartPre=-/usr/bin/pkill -u user -x pulseaudio
+ExecStart=/usr/bin/pulseaudio -n --daemonize=no --exit-idle-time=-1 --log-target=journal --file=/etc/pulse/ascii-streaming-audio.pa
+ExecStartPost=/bin/bash -c 'for i in $(seq 1 50); do [ -S /run/ascii-streaming-audio/native ] && exit 0; sleep 0.1; done; echo "PulseAudio socket not ready after 5s" >&2; exit 1'
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Whirlpool same-customer fork re-identity watcher on serial console
+After=basic.target
+Conflicts=serial-getty@ttyS0.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/ascii-whirlpool-wake --watch-fork
+Restart=always
+RestartSec=1
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

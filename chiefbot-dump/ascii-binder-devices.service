@@ -1,0 +1,13 @@
+[Unit]
+Description=Create Android binder devices
+After=dev-binderfs.mount
+Requires=dev-binderfs.mount
+Before=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ascii-setup-binder-devices
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

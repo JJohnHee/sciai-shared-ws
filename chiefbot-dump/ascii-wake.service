@@ -1,0 +1,16 @@
+[Unit]
+Description=Whirlpool clean-room template freeze and synchronous wake re-identity
+DefaultDependencies=no
+After=local-fs.target systemd-udevd.service
+Before=cloud-init-local.service systemd-networkd.service network-pre.target ssh.service sshd.service
+FailureAction=poweroff-force
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ascii-whirlpool-wake
+StandardOutput=journal+console
+StandardError=journal+console
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target

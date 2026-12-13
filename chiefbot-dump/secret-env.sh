@@ -1,0 +1,14 @@
+# ASCII TOOL ENV START
+export BOX_ID="bx_r7ztkscu"
+export BOAT_ID="bx_r7ztkscu"
+# ASCII TOOL ENV END
+
+# ASCII ENVIRONMENT VARIABLES START
+export RAKAZO_BOT_ID="team-4e6bf80e3342f73a963551e535fa94d4"
+export RAKAZO_SANDBOX="computer"
+export AGENT_ID="6239efff-fffe-49ae-8e2f-c23724eea416"
+export PRODUCT_MODE="box"
+export BOX_ID="bx_r7ztkscu"
+export ENVIRONMENT_ID="2865c546-e88b-4f50-973c-7bf8713df9b3"
+# ASCII ENVIRONMENT VARIABLES END
+

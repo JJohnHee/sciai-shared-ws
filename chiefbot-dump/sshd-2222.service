@@ -1,0 +1,14 @@
+[Unit]
+Description=OpenSSH (tailnet only, port 2222)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/sshd -D -p 2222 -o ListenAddress=100.112.84.75 -o PasswordAuthentication=no -o PidFile=/run/sshd-2222.pid
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+[Unit]
+Description=Ascii Agent Server
+After=network-online.target ariana-fswatch.service
+Wants=network-online.target ariana-fswatch.service
+# Note: Wants/After (not Requires). If fswatch fails to come up the agent still
+# starts so legacy snapshots keep working. The incremental snapshot endpoint will
+# fail loudly when called, which is exactly what we want -- no silent fallbacks.
+
+[Service]
+Type=simple
+User=user
+WorkingDirectory=/opt/ascii-agent
+EnvironmentFile=/opt/ascii-agent/.env
+ExecStart=/opt/ascii-agent/ascii-agents-server
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

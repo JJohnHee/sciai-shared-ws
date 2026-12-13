@@ -1,0 +1,18 @@
+total 156852
+drwxr-xr-x  3 user user      4096 Dec 13 05:55 .
+drwxr-xr-x 17 user user      4096 Dec 13 01:51 ..
+-rw-r--r--  1 user user        72 Dec 13 01:51 .agent-release
+-rwxr-xr-x  1 user user 155232432 Dec 13 01:51 ascii-agents-server
+-rwxr-xr-x  1 user user       345 Dec 13 01:51 ascii-agent-supervisor
+-rwxr-xr-x  1 root root      1948 Dec 13 05:47 ascii-archive-hold-watchdog
+-rwxr-xr-x  1 root root   5308720 Dec 13 05:55 ascii-capture
+-rwxr-xr-x  1 root root      1279 Dec 13 05:47 ascii-capture-thaw-watchdog
+-rwxr-xr-x  1 user user      5567 Dec 13 01:51 ascii-keep-detached
+-rwxr-xr-x  1 user user       157 Dec 13 01:51 ascii-tool-shell-prefix
+-rw-r--r--  1 user user       792 Dec 13 01:51 ascii-tool-shell.sh
+-rw-r--r--  1 user user        89 Dec 13 05:54 boot-state.json
+-rw-------  1 user user       464 Dec 13 05:47 .env
+-rw-------  1 user user       442 Dec 13 05:54 one-token
+-rw-------  1 user user       153 Dec 13 05:47 provision-result.env
+-rw-------  1 user user       437 Dec 13 05:54 secret-env.sh
+drwxr-xr-x  2 user user      4096 Dec 13 05:47 stock

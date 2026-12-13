@@ -1,0 +1,8 @@
+[Unit]
+Description=Check once a minute whether the Box is idle
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1min
+AccuracySec=5s
+[Install]
+WantedBy=timers.target

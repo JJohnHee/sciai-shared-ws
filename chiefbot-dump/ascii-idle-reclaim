@@ -1,0 +1,30 @@
+#!/bin/sh
+[ -e /etc/ascii-keep-page-cache ] && exit 0
+state=/run/ascii-idle-reclaim
+set -- $(head -n 1 /proc/stat)
+busy=$(( $2 + $3 + $4 + $7 + $8 ))
+total=$(( busy + $5 + $6 ))
+# Bytes read + written on whole disks, and sent + received on every NIC but lo.
+# %.0f, not %d: mawk's %d stops at 2^31-1, which would freeze both counters at 2 GiB.
+io=$(awk '$3 ~ /^(vd[a-z]+|sd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+)$/ { s += ($6 + $10) * 512 } END { printf "%.0f", s }' /proc/diskstats)
+net=$(awk 'NR > 2 { sub(/^ */, ""); split($0, a, /[: ]+/); if (a[1] != "lo") s += a[2] + a[10] } END { printf "%.0f", s }' /proc/net/dev)
+prev_busy=0 prev_total=0 prev_io=0 prev_net=0 idle_runs=0 last=-900
+[ -r "$state" ] && read -r prev_busy prev_total prev_io prev_net idle_runs last < "$state"
+quiet=$(( 16 * 1024 * 1024 ))
+if [ "${prev_total:-0}" -gt 0 ] \
+  && [ $(( (busy - prev_busy) * $(nproc) * 100 )) -lt $(( (total - prev_total) * 10 )) ] \
+  && [ $(( io - ${prev_io:-0} )) -lt "$quiet" ] \
+  && [ $(( net - ${prev_net:-0} )) -lt "$quiet" ]; then
+  idle_runs=$(( ${idle_runs:-0} + 1 ))
+else
+  idle_runs=0
+fi
+last=${last:--900}
+now=$(cut -d. -f1 /proc/uptime)
+if [ "$idle_runs" -ge 5 ] && [ $(( now - last )) -ge 900 ]; then
+  sync
+  echo 3 > /proc/sys/vm/drop_caches
+  echo 1 > /proc/sys/vm/compact_memory
+  last=$now
+fi
+echo "$busy $total $io $net $idle_runs $last" > "$state"
